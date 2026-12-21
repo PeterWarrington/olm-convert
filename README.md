@@ -14,6 +14,8 @@ A utility to convert an Outlook for Mac archive (.olm file), that can only be op
 
 Output files are organised hierarchically, for example a message contained in an OLM file will be output to a file like `"<output directory>/example@example.com/Inbox/Subject - Mon, 04 July 2022 21.04.56.eml"`.
 
+If an output filename already exists, the converter adds a number before the extension, such as " (2).eml". Converting the same archive again into the same directory keeps both copies.
+
 Available as a web app, Legacy GUI, a python command-line interface, and as a module.
 
 Supports attachments but can only output emails with the HTML and plain text content types.
