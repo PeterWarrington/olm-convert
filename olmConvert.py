@@ -38,6 +38,31 @@ def main():
     print(f"Conversion complete! Files have been written to directory at {args.outputDir}.")
 
 # Convert OLM file specified by olmPath, creating a directory of EML files at outputDir
+def writeMessage(directory, stem, extension, content):
+    """Keep each message even when sanitized subjects and timestamps coincide."""
+    directory = Path(directory).absolute()
+    # Reserve room for the suffix without truncating a parent directory.
+    limit = 250 - len(str(directory)) - 1
+    number = 1
+    while True:
+        suffix = "" if number == 1 else f" ({number})"
+        available = limit - len(suffix)
+        if available < 1:
+            raise ValueError("Output directory leaves no room for a message filename")
+        # A multibyte subject can exceed the filesystem component limit.
+        byteLimit = 255 - len(suffix) - len(extension) - 1
+        name = stem[:available].encode("utf-8")[:byteLimit].decode("utf-8", "ignore").rstrip()
+        path = directory / f"{name}{suffix}.{extension}"
+        try:
+            output = path.open("x", encoding="utf-8")
+        except FileExistsError:
+            number += 1
+            continue
+        with output:
+            output.write(content)
+        return path
+
+
 def convertOLM(olmPath, outputDir, noAttachments=False, verbose=False, format="eml"):
     if format not in ["eml", "html"]:
         raise ValueError(f"Unknown format '{format}', Valid formats are 'eml', 'html'.")
@@ -83,14 +108,7 @@ def convertOLM(olmPath, outputDir, noAttachments=False, verbose=False, format="e
             try:
                 fileName = f"{messageEml.subject[:200]} - {messageEml.date}".replace(":", ".").replace("/", ".").replace("\\", ".")
                 fileName = ''.join([c for c in fileName if c.isalpha() or c.isdigit() or c==' ' or c=='.']).rstrip()
-                unresolvedFilePath = f"{emailPathStr}/{fileName}"
-                newPath = os.path.abspath(unresolvedFilePath)[:250] + f".{format}"
-                newPath = newPath.replace("\\\\", "/").replace("\\","/")
-
-                # Write converted message to file
-                outputFile = open(newPath, "w", encoding='utf-8')
-                outputFile.write(messageEmlStr)
-                outputFile.close()
+                newPath = writeMessage(emailPathStr, fileName, format, messageEmlStr)
 
                 # Set timestamp on file (https://github.com/PeterWarrington/olm-convert/issues/7)
                 os.utime(newPath, times=(messageEml.date_datetime.timestamp(),)*2)
